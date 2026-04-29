@@ -45,7 +45,7 @@
         
         <div class="flex justify-end space-x-2" data-html2pdf-ignore>
             <button onclick="sendDailyReportWhatsapp()" class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center">
-                <i class="fab fa-whatsapp mr-2"></i> Envoyer Rapport (+234...)
+                <i class="fab fa-whatsapp mr-2"></i> Envoyer Rapport (+243...)
             </button>
             <button onclick="generatePDF('main-content', 'Rapport_Empire_Ifoku_2.pdf')" class="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center">
                 <i class="fas fa-file-pdf mr-2"></i> Exporter PDF
@@ -670,7 +670,7 @@
         function sendDailyReportWhatsapp() {
             const today = new Date().toLocaleDateString(); const todaysSales = db.sales.filter(s => s.date === today); const todaysExpenses = db.expenses.filter(e => e.date === today);
             const totalSales = todaysSales.reduce((sum, s) => sum + s.amount, 0); const totalExp = todaysExpenses.reduce((sum, e) => sum + e.amount, 0);
-            window.open(`https://wa.me/234993616203?text=${encodeURIComponent(`*RAPPORT JOURNALIER - THE EMPIRE IFOKU 2*\nDate: ${today}\n\n💰 *Ventes:* ${formatCurrencyInline(totalSales)}\n📉 *Dépenses:* ${formatCurrencyInline(totalExp)}\n💵 *Caisse Nette:* ${formatCurrencyInline(totalSales - totalExp)}`)}`, '_blank');
+            window.open(`https://wa.me/243993616203?text=${encodeURIComponent(`*RAPPORT JOURNALIER - THE EMPIRE IFOKU 2*\nDate: ${today}\n\n💰 *Ventes:* ${formatCurrencyInline(totalSales)}\n📉 *Dépenses:* ${formatCurrencyInline(totalExp)}\n💵 *Caisse Nette:* ${formatCurrencyInline(totalSales - totalExp)}`)}`, '_blank');
         }
 
         function generatePDF(elementId, fileName) {

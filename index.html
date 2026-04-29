@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Empire Ifoku 2 - Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .accent-gold { color: #fbbf24; }
+        .bg-gold { background-color: #fbbf24; }
+        .usd-text { font-size: 0.75rem; color: #94a3b8; font-weight: normal; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        
+        /* Cacher la zone d'impression par défaut */
+        #print-receipt-zone { display: none; }
+    </style>
+</head>
+<body class="min-h-screen pb-12">
+
+    <header class="p-6 border-b border-slate-700 glass sticky top-0 z-50 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight accent-gold">THE EMPIRE IFOKU 2</h1>
+            <p class="text-xs text-slate-400 uppercase tracking-widest">Bar • Hôtel • Restaurant</p>
+        </div>
+        <div class="flex items-center space-x-4">
+            <div class="flex items-center bg-slate-800 p-2 rounded-lg border border-slate-600">
+                <label for="exchange-rate" class="text-xs text-slate-400 mr-2">Taux du jour (1$ =) :</label>
+                <input type="number" id="exchange-rate" class="bg-slate-900 text-white w-24 p-1 rounded border border-slate-700 text-sm text-right" value="2800" onchange="updateUI()">
+                <span class="text-xs ml-1">CDF</span>
+            </div>
+            <div id="date-display" class="text-sm font-medium"></div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 space-y-6" id="main-content">
+        
+        <div class="flex justify-end space-x-2" data-html2pdf-ignore>
+            <button onclick="sendDailyReportWhatsapp()" class="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center">
+                <i class="fab fa-whatsapp mr-2"></i> Envoyer Rapport (+234...)
+            </button>
+            <button onclick="generatePDF('main-content', 'Rapport_Empire_Ifoku_2.pdf')" class="bg-red-600 hover:bg-red-500 text-white px-4 py-2 rounded-lg text-sm font-bold flex items-center">
+                <i class="fas fa-file-pdf mr-2"></i> Exporter PDF
+            </button>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div class="glass p-4 rounded-xl">
+                <p class="text-slate-400 text-xs">Ventes Jour</p>
+                <p id="stat-sales" class="text-lg md:text-xl font-bold text-emerald-400">0 CDF</p>
+            </div>
+            <div class="glass p-4 rounded-xl border-l-4 border-amber-500">
+                <p class="text-slate-400 text-xs">Dépenses du Jour</p>
+                <p id="stat-expenses" class="text-lg md:text-xl font-bold text-amber-500">0 CDF</p>
+            </div>
+            <div class="glass p-4 rounded-xl border-l-4 border-slate-500">
+                <p class="text-slate-400 text-xs">Objectif Quotidien (Charges)</p>
+                <p id="stat-target" class="text-lg md:text-xl font-bold text-slate-300">0 CDF</p>
+            </div>
+            <div class="glass p-4 rounded-xl">
+                <p class="text-slate-400 text-xs">Bénéfice Net (Dîme exclue)</p>
+                <p id="stat-profit" class="text-lg md:text-xl font-bold accent-gold">0 CDF</p>
+            </div>
+            <div class="glass p-4 rounded-xl">
+                <p class="text-slate-400 text-xs">Dîme (10% du bénéfice)</p>
+                <p id="stat-tithe" class="text-lg md:text-xl font-bold text-blue-400">0 CDF</p>
+            </div>
+        </div>
+
+        <div class="flex space-x-2 overflow-x-auto pb-2" data-html2pdf-ignore>
+            <button onclick="showTab('hotel')" class="whitespace-nowrap px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition text-cyan-400 font-bold"><i class="fas fa-bed mr-2"></i>Hôtel</button>
+            <button onclick="showTab('inventory')" class="whitespace-nowrap px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition">Inventaire</button>
+            <button onclick="showTab('sales')" class="whitespace-nowrap px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition">Ventes (Bar/Resto)</button>
+            <button onclick="showTab('expenses')" class="whitespace-nowrap px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition">Dépenses</button>
+            <button onclick="showTab('debts')" class="whitespace-nowrap px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition text-red-400">Dettes</button>
+            <button onclick="showTab('reports')" class="whitespace-nowrap px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 transition text-purple-400">Rapports & Conseils</button>
+        </div>
+
+        <section id="tab-hotel" class="tab-content hidden space-y-6">
+            
+            <div class="glass p-6 rounded-2xl">
+                <h2 class="text-xl font-semibold mb-4 text-cyan-400 flex justify-between items-center">
+                    <span>État des Chambres</span>
+                    <span class="text-xs text-slate-400 bg-slate-800 px-2 py-1 rounded">Mis à jour en direct</span>
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4" id="rooms-dashboard">
+                    </div>
+            </div>
+
+            <div class="glass p-6 rounded-2xl border border-cyan-900/50" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold mb-4 text-white">Nouvelle Fiche Client / Réservation</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input type="text" id="h-client" placeholder="Nom complet du client" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" required>
+                    <input type="text" id="h-phone" placeholder="Numéro de téléphone / WhatsApp" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" required>
+                    <input type="text" id="h-doc" placeholder="N° Pièce d'identité (Passeport/Carte)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full">
+                    
+                    <select id="h-room" class="bg-slate-900 border border-slate-700 p-2 rounded w-full text-cyan-400 font-semibold"></select>
+                    
+                    <div class="flex space-x-2">
+                        <label class="flex flex-col w-1/2 text-xs text-slate-400">Arrivée
+                            <input type="date" id="h-checkin" class="bg-slate-900 border border-slate-700 p-2 rounded w-full text-white mt-1">
+                        </label>
+                        <label class="flex flex-col w-1/2 text-xs text-slate-400">Départ
+                            <input type="date" id="h-checkout" class="bg-slate-900 border border-slate-700 p-2 rounded w-full text-white mt-1">
+                        </label>
+                    </div>
+
+                    <div class="flex space-x-2">
+                        <input type="number" id="h-price" placeholder="Prix par nuit (CDF)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full mt-5">
+                    </div>
+
+                    <div class="md:col-span-3 flex space-x-4 mt-2">
+                        <button onclick="registerHotelClient('reserved')" class="flex-1 bg-amber-600 text-white font-bold p-3 rounded-lg hover:bg-amber-500 transition"><i class="fas fa-calendar-alt mr-2"></i>Réserver (Attente)</button>
+                        <button onclick="registerHotelClient('occupied')" class="flex-1 bg-cyan-600 text-white font-bold p-3 rounded-lg hover:bg-cyan-500 transition"><i class="fas fa-key mr-2"></i>Check-In (Entrée immédiate)</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass p-6 rounded-2xl overflow-x-auto">
+                <h2 class="text-xl font-semibold mb-4 text-white">Clients en cours & Réservations</h2>
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="text-slate-400 border-b border-slate-700">
+                            <th class="p-2">Chambre</th>
+                            <th class="p-2">Client</th>
+                            <th class="p-2">Statut</th>
+                            <th class="p-2">Dates</th>
+                            <th class="p-2">Total à payer</th>
+                            <th class="p-2 text-right" data-html2pdf-ignore>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hotel-clients-table"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tab-inventory" class="tab-content hidden space-y-4">
+            <div class="glass p-6 rounded-2xl" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold mb-4">Créer un Nouveau Produit (Stock Initial)</h2>
+                <form id="product-form" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <input type="text" id="p-name" placeholder="Nom du produit" class="bg-slate-900 border border-slate-700 p-2 rounded w-full md:col-span-2" required>
+                    <select id="p-category" class="bg-slate-900 border border-slate-700 p-2 rounded w-full md:col-span-2">
+                        <option value="bar">Bar (Bouteille/Casier)</option>
+                        <option value="whisky">Whisky (Litre/Shot)</option>
+                        <option value="restaurant">Restaurant (Plat)</option>
+                    </select>
+                    <input type="number" id="p-qty-casiers" placeholder="Nbr Casiers/Lots" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" required>
+                    <input type="number" id="p-units-per-casier" placeholder="Bouteilles par Casier" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" value="24" required>
+                    <input type="number" id="p-price-casier" placeholder="Prix d'achat d'un Casier (CDF)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full border-l-4 border-l-emerald-500" required>
+                    <input type="number" id="p-sell" placeholder="Prix de Vente Unitaire (CDF)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full border-l-4 border-l-amber-500" required>
+                    <button type="submit" class="md:col-span-4 bg-gold text-slate-900 font-bold p-3 rounded-lg hover:brightness-110">Créer et Initialiser le Stock</button>
+                </form>
+            </div>
+
+            <div class="glass p-6 rounded-2xl mt-4" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold mb-4 text-emerald-400">Enregistrer une Entrée (Réapprovisionnement)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <select id="restock-product-select" class="bg-slate-900 border border-slate-700 p-2 rounded w-full"></select>
+                    <div class="flex space-x-2">
+                        <input type="number" id="restock-qty" placeholder="Quantité ajoutée" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" step="0.1" required>
+                        <select id="restock-type" class="bg-slate-900 border border-slate-700 p-2 rounded w-full">
+                            <option value="unit">Unités/Bouteilles</option>
+                            <option value="casier">Casiers (selon config)</option>
+                        </select>
+                    </div>
+                    <button onclick="addStock()" class="bg-emerald-600 text-white font-bold p-3 rounded-lg hover:bg-emerald-500">Ajouter au Stock</button>
+                </div>
+            </div>
+
+            <div class="glass p-6 rounded-2xl overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="text-slate-400 border-b border-slate-700">
+                            <th class="p-2">Produit</th>
+                            <th class="p-2">Catégorie</th>
+                            <th class="p-2">Stock Actuel</th>
+                            <th class="p-2">Achat Unitaire</th>
+                            <th class="p-2">Vente Unitaire</th>
+                            <th class="p-2 text-center" data-html2pdf-ignore>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-table"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="tab-sales" class="tab-content hidden space-y-4">
+            <div class="glass p-6 rounded-2xl" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold mb-4">Enregistrer une Vente (Bar & Restaurant)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <select id="sale-product-select" class="bg-slate-900 border border-slate-700 p-2 rounded w-full"></select>
+                    <div class="flex space-x-2">
+                        <input type="number" id="sale-qty" placeholder="Quantité" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" value="1" step="0.1">
+                        <select id="sale-type" class="bg-slate-900 border border-slate-700 p-2 rounded w-full">
+                            <option value="unit">Unité/Plat</option>
+                            <option value="shot">Shot (Whisky)</option>
+                        </select>
+                    </div>
+                    <button onclick="recordSale()" class="md:col-span-2 bg-emerald-600 text-white font-bold p-3 rounded-lg hover:bg-emerald-500">Valider la Vente</button>
+                </div>
+            </div>
+            <div id="daily-log" class="space-y-2"></div>
+        </section>
+
+        <section id="tab-expenses" class="tab-content hidden space-y-4">
+            <div class="glass p-6 rounded-2xl" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold mb-4">Charges Mensuelles Fixes (Loyer, Salaires, etc.)</h2>
+                <div class="flex space-x-2">
+                    <input type="number" id="monthly-charges" placeholder="Total Charges Mensuelles (CDF)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full">
+                    <button onclick="saveCharges()" class="bg-blue-600 px-6 rounded-lg font-bold">Sauvegarder</button>
+                </div>
+            </div>
+            <div class="glass p-6 rounded-2xl" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold mb-4">Ajouter une Dépense Journalière</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input type="text" id="exp-desc" placeholder="Motif de la dépense" class="bg-slate-900 border border-slate-700 p-2 rounded w-full md:col-span-2">
+                    <input type="number" id="exp-amount" placeholder="Montant (CDF)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full">
+                    <button onclick="recordExpense()" class="md:col-span-3 bg-red-600 text-white font-bold p-3 rounded-lg hover:bg-red-500">Valider la Dépense</button>
+                </div>
+            </div>
+            <div id="expenses-log" class="space-y-2"></div>
+        </section>
+
+        <section id="tab-debts" class="tab-content hidden space-y-4">
+            <div class="glass p-6 rounded-2xl border border-red-900/50" data-html2pdf-ignore>
+                <h2 class="text-xl font-semibold text-red-400 mb-4">Enregistrer une Dette Client</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="debt-name" placeholder="Nom du Client" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" required>
+                    <input type="text" id="debt-phone" placeholder="Numéro (ex: +243...)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" required>
+                    <input type="text" id="debt-desc" placeholder="Détails" class="bg-slate-900 border border-slate-700 p-2 rounded w-full">
+                    <input type="number" id="debt-amount" placeholder="Montant de la dette (CDF)" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" required>
+                    <button onclick="recordDebt()" class="md:col-span-2 bg-red-700 text-white font-bold p-3 rounded-lg hover:bg-red-600">Enregistrer et Notifier</button>
+                </div>
+            </div>
+            <div id="debts-log" class="space-y-2"></div>
+        </section>
+
+        <section id="tab-reports" class="tab-content hidden space-y-6">
+            <div class="glass p-6 rounded-2xl">
+                <h2 class="text-xl font-semibold mb-4 text-purple-400">Performances par Département (Aujourd'hui)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4" id="dept-stats-container"></div>
+            </div>
+            <div class="glass p-6 rounded-2xl border border-purple-900/50" data-html2pdf-ignore>
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold text-purple-400">Assistant d'Achat IA</h2>
+                    <button onclick="generateAdvice()" class="bg-purple-600 hover:bg-purple-500 text-white px-4 py-2 rounded-lg text-sm font-bold">Analyser le Stock</button>
+                </div>
+                <div id="ai-advice-container" class="space-y-2 text-sm text-slate-300 bg-slate-900/50 p-4 rounded-lg hidden"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="edit-modal" class="hidden fixed inset-0 bg-slate-900/90 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
+        <div class="glass p-6 rounded-2xl w-full max-w-lg border border-slate-600">
+            <h2 class="text-xl font-semibold mb-4 text-emerald-400">Modifier le Produit</h2>
+            <input type="hidden" id="edit-id">
+            <div class="space-y-4">
+                <div><label class="text-xs text-slate-400">Nom</label><input type="text" id="edit-name" class="bg-slate-900 border border-slate-700 p-2 rounded w-full"></div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="text-xs text-slate-400">Achat (CDF)</label><input type="number" id="edit-cost" class="bg-slate-900 border border-slate-700 p-2 rounded w-full"></div>
+                    <div><label class="text-xs text-slate-400">Vente (CDF)</label><input type="number" id="edit-sell" class="bg-slate-900 border border-slate-700 p-2 rounded w-full"></div>
+                    <div class="col-span-2"><label class="text-xs text-slate-400">Stock Actuel</label><input type="number" id="edit-stock" class="bg-slate-900 border border-slate-700 p-2 rounded w-full" step="0.1"></div>
+                </div>
+                <div class="flex space-x-2 pt-4">
+                    <button onclick="saveEdit()" class="flex-1 bg-emerald-600 text-white font-bold p-2 rounded-lg hover:bg-emerald-500">Sauvegarder</button>
+                    <button onclick="closeEditModal()" class="flex-1 bg-slate-700 text-white font-bold p-2 rounded-lg hover:bg-slate-600">Annuler</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="print-receipt-zone" class="bg-white text-black p-8 max-w-2xl mx-auto rounded-lg">
+        <div class="text-center border-b-2 border-black pb-4 mb-4">
+            <h1 class="text-3xl font-bold text-black">THE EMPIRE IFOKU</h1>
+            <p class="text-sm">Complexe Hôtelier - Lubumbashi</p>
+            <h2 class="text-xl font-bold mt-4" id="receipt-type">FICHE D'ENREGISTREMENT</h2>
+        </div>
+        <div class="grid grid-cols-2 gap-4 text-sm mb-6">
+            <div>
+                <p><strong>Date :</strong> <span id="r-date"></span></p>
+                <p><strong>N° Chambre :</strong> <span id="r-room"></span></p>
+            </div>
+            <div class="text-right">
+                <p><strong>Arrivée :</strong> <span id="r-checkin"></span></p>
+                <p><strong>Départ :</strong> <span id="r-checkout"></span></p>
+            </div>
+        </div>
+        <div class="border border-black p-4 rounded mb-6">
+            <h3 class="font-bold border-b border-black mb-2 pb-1">Détails du Client</h3>
+            <p><strong>Nom complet :</strong> <span id="r-name"></span></p>
+            <p><strong>Téléphone :</strong> <span id="r-phone"></span></p>
+            <p><strong>Pièce d'identité :</strong> <span id="r-doc"></span></p>
+        </div>
+        <div class="border border-black p-4 rounded text-right">
+            <p class="text-lg"><strong>Total Séjour :</strong> <span id="r-price" class="font-bold"></span></p>
+        </div>
+        <div class="mt-8 pt-8 border-t border-gray-300 flex justify-between text-sm">
+            <div class="text-center"><p>Signature Client</p><br><br>____________________</div>
+            <div class="text-center"><p>La Réception</p><br><br>____________________</div>
+        </div>
+    </div>
+
+    <script>
+        // INIT DB avec les nouvelles structures pour l'hôtel (4 chambres par défaut)
+        let db = JSON.parse(localStorage.getItem('empire_ifoku_db')) || {
+            inventory: [], sales: [], expenses: [], debts: [], monthlyCharges: 0,
+            hotelRooms: [
+                { id: '1', name: 'Chambre 1 (Standard)', status: 'libre' },
+                { id: '2', name: 'Chambre 2 (Confort)', status: 'libre' },
+                { id: '3', name: 'Chambre 3 (Supérieure)', status: 'libre' },
+                { id: '4', name: 'Chambre 4 (Suite)', status: 'libre' }
+            ],
+            hotelGuests: []
+        };
+
+        // Si l'ancienne DB n'avait pas la structure hôtel, on l'ajoute
+        if (!db.hotelRooms) {
+            db.hotelRooms = [
+                { id: '1', name: 'Chambre 1', status: 'libre' }, { id: '2', name: 'Chambre 2', status: 'libre' },
+                { id: '3', name: 'Chambre 3', status: 'libre' }, { id: '4', name: 'Chambre 4', status: 'libre' }
+            ];
+            db.hotelGuests = [];
+        }
+
+        const SHOTS_PER_BOTTLE = 25; 
+
+        function getRate() { return parseFloat(document.getElementById('exchange-rate').value) || 2800; }
+        function formatCurrency(amountCDF) { return `${amountCDF.toLocaleString('fr-FR')} CDF <br><span class="usd-text">~${(amountCDF/getRate()).toFixed(2)}$</span>`; }
+        function formatCurrencyInline(amountCDF) { return `${amountCDF.toLocaleString('fr-FR')} CDF (~${(amountCDF/getRate()).toFixed(2)}$)`; }
+        
+        function saveData() { localStorage.setItem('empire_ifoku_db', JSON.stringify(db)); updateUI(); }
+        
+        function showTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.add('hidden'));
+            document.getElementById('tab-' + tabName).classList.remove('hidden');
+            if(tabName === 'hotel') updateHotelUI();
+        }
+
+        /* ==============================
+           MODULE HOTEL INTELLIGENT
+           ============================== */
+
+        // Calcul auto du total de nuits
+        document.getElementById('h-checkout').addEventListener('change', calculateHotelTotal);
+        document.getElementById('h-price').addEventListener('input', calculateHotelTotal);
+
+        function calculateHotelTotal() {
+            const ci = new Date(document.getElementById('h-checkin').value);
+            const co = new Date(document.getElementById('h-checkout').value);
+            const price = parseFloat(document.getElementById('h-price').value) || 0;
+            if(ci && co && co > ci) {
+                const diffTime = Math.abs(co - ci);
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                // Optionnel: On pourrait afficher le total direct dans le form
+            }
+        }
+
+        function registerHotelClient(statusType) {
+            const client = document.getElementById('h-client').value;
+            const phone = document.getElementById('h-phone').value;
+            const doc = document.getElementById('h-doc').value;
+            const roomId = document.getElementById('h-room').value;
+            const checkin = document.getElementById('h-checkin').value;
+            const checkout = document.getElementById('h-checkout').value;
+            const pricePerNight = parseFloat(document.getElementById('h-price').value) || 0;
+
+            if(!client || !roomId || !checkin || !checkout) return alert("Veuillez remplir les champs obligatoires (Client, Chambre, Dates).");
+
+            const ci = new Date(checkin); const co = new Date(checkout);
+            const nights = Math.max(1, Math.ceil(Math.abs(co - ci) / (1000 * 60 * 60 * 24)));
+            const total = nights * pricePerNight;
+
+            const guest = {
+                id: Date.now(), client, phone, doc, roomId, checkin, checkout, nights, total, status: statusType
+            };
+
+            db.hotelGuests.push(guest);
+            
+            // Mise à jour du statut de la chambre
+            const room = db.hotelRooms.find(r => r.id === roomId);
+            if(room) room.status = statusType; // 'occupied' ou 'reserved'
+
+            saveData();
+            
+            // Demande d'impression de la fiche
+            if(confirm("Client enregistré. Voulez-vous générer la fiche PDF ?")) {
+                printHotelDocument(guest.id, statusType === 'reserved' ? "FICHE DE RÉSERVATION" : "FICHE D'ENREGISTREMENT");
+            }
+
+            // Reset form
+            ['h-client','h-phone','h-doc','h-price','h-checkin','h-checkout'].forEach(id => document.getElementById(id).value = '');
+        }
+
+        function checkoutHotel(guestId) {
+            if(!confirm("Êtes-vous sûr de vouloir faire le Check-Out et libérer la chambre ? Cela validera la vente dans le système.")) return;
+
+            const guestIndex = db.hotelGuests.findIndex(g => g.id === guestId);
+            if(guestIndex > -1) {
+                const guest = db.hotelGuests[guestIndex];
+                
+                // Libérer la chambre
+                const room = db.hotelRooms.find(r => r.id === guest.roomId);
+                if(room) room.status = 'libre';
+
+                // Enregistrer l'argent dans les ventes (catégorie 'hotel')
+                db.sales.push({
+                    date: new Date().toLocaleDateString(),
+                    productName: `Séjour Hôtel - ${room.name} (${guest.client})`,
+                    category: 'hotel',
+                    amount: guest.total,
+                    cost: guest.total * 0.2, // Estimation 20% coûts fixes sur le CA hotel
+                    profit: guest.total * 0.8
+                });
+
+                // Supprimer le client actif
+                db.hotelGuests.splice(guestIndex, 1);
+                saveData();
+                alert("Check-out effectué. Le paiement a été ajouté aux Ventes du jour.");
+            }
+        }
+
+        function setRoomActive(guestId) {
+            const guest = db.hotelGuests.find(g => g.id === guestId);
+            if(guest) {
+                guest.status = 'occupied';
+                const room = db.hotelRooms.find(r => r.id === guest.roomId);
+                if(room) room.status = 'occupied';
+                saveData();
+            }
+        }
+
+        function printHotelDocument(guestId, docTitle) {
+            const guest = db.hotelGuests.find(g => g.id === guestId);
+            if(!guest) return;
+            const room = db.hotelRooms.find(r => r.id === guest.roomId);
+
+            document.getElementById('receipt-type').innerText = docTitle;
+            document.getElementById('r-date').innerText = new Date().toLocaleDateString();
+            document.getElementById('r-room').innerText = room ? room.name : '';
+            document.getElementById('r-checkin').innerText = guest.checkin;
+            document.getElementById('r-checkout').innerText = guest.checkout;
+            document.getElementById('r-name').innerText = guest.client;
+            document.getElementById('r-phone').innerText = guest.phone;
+            document.getElementById('r-doc').innerText = guest.doc || 'N/A';
+            document.getElementById('r-price').innerText = formatCurrencyInline(guest.total);
+
+            // Montrer la zone, imprimer, cacher
+            const element = document.getElementById('print-receipt-zone');
+            element.style.display = 'block';
+            
+            const opt = {
+                margin: 0.5,
+                filename: `Fiche_Hotel_${guest.client.replace(/\s+/g, '_')}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+            
+            html2pdf().set(opt).from(element).save().then(() => {
+                element.style.display = 'none';
+            });
+        }
+
+        function updateHotelUI() {
+            const dash = document.getElementById('rooms-dashboard');
+            const roomSelect = document.getElementById('h-room');
+            const table = document.getElementById('hotel-clients-table');
+            
+            dash.innerHTML = '';
+            roomSelect.innerHTML = '<option value="">Choisir une chambre libre...</option>';
+            table.innerHTML = '';
+
+            // Dashboard & Select
+            db.hotelRooms.forEach(r => {
+                let colorClass = 'bg-slate-800 border-slate-600';
+                let icon = 'fa-door-open text-emerald-400';
+                let textStatus = 'Libre';
+
+                if(r.status === 'occupied') { colorClass = 'bg-cyan-900/40 border-cyan-700'; icon = 'fa-bed text-cyan-400'; textStatus = 'Occupée'; }
+                if(r.status === 'reserved') { colorClass = 'bg-amber-900/40 border-amber-700'; icon = 'fa-calendar-check text-amber-400'; textStatus = 'Réservée'; }
+
+                dash.innerHTML += `
+                    <div class="p-4 rounded-xl border ${colorClass} flex flex-col items-center text-center justify-center h-32 relative">
+                        <i class="fas ${icon} text-3xl mb-2"></i>
+                        <span class="font-bold text-sm">${r.name}</span>
+                        <span class="text-xs text-slate-300 mt-1 uppercase tracking-wider">${textStatus}</span>
+                    </div>
+                `;
+
+                if(r.status === 'libre') {
+                    roomSelect.innerHTML += `<option value="${r.id}">${r.name}</option>`;
+                }
+            });
+
+            // Tableau des clients
+            db.hotelGuests.forEach(g => {
+                const room = db.hotelRooms.find(r => r.id === g.roomId);
+                const rName = room ? room.name : 'Inconnue';
+                const statusBadge = g.status === 'occupied' 
+                    ? '<span class="bg-cyan-600/30 text-cyan-400 px-2 py-1 rounded text-xs uppercase">En chambre</span>'
+                    : '<span class="bg-amber-600/30 text-amber-400 px-2 py-1 rounded text-xs uppercase">Réservé</span>';
+
+                let actions = `
+                    <button onclick="printHotelDocument(${g.id}, 'FACTURE HOTEL')" class="text-slate-300 hover:text-white mr-2" title="Générer Fiche"><i class="fas fa-print"></i></button>
+                    <button onclick="checkoutHotel(${g.id})" class="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-500 font-bold shadow">Check-Out (Payer)</button>
+                `;
+
+                if(g.status === 'reserved') {
+                    actions = `
+                        <button onclick="setRoomActive(${g.id})" class="bg-cyan-600 text-white px-3 py-1 rounded text-xs hover:bg-cyan-500 mr-2 font-bold shadow">Check-In</button>
+                        <button onclick="checkoutHotel(${g.id})" class="bg-red-600 text-white px-3 py-1 rounded text-xs hover:bg-red-500 font-bold shadow">Annuler</button>
+                    `;
+                }
+
+                table.innerHTML += `
+                    <tr class="border-b border-slate-800 hover:bg-slate-800/50">
+                        <td class="p-2 font-bold">${rName}</td>
+                        <td class="p-2">
+                            <span class="block font-semibold">${g.client}</span>
+                            <span class="text-xs text-slate-400"><i class="fab fa-whatsapp"></i> ${g.phone}</span>
+                        </td>
+                        <td class="p-2">${statusBadge}</td>
+                        <td class="p-2 text-xs text-slate-300">Du ${g.checkin}<br>Au ${g.checkout} (${g.nights} Nuits)</td>
+                        <td class="p-2 font-bold accent-gold">${formatCurrencyInline(g.total)}</td>
+                        <td class="p-2 text-right">${actions}</td>
+                    </tr>
+                `;
+            });
+        }
+
+
+        /* ==============================
+           ANCIENNES FONCTIONS (INTACTES)
+           ============================== */
+        
+        function saveCharges() { db.monthlyCharges = parseFloat(document.getElementById('monthly-charges').value) || 0; saveData(); alert("Charges sauvegardées."); }
+
+        // Inventaire form
+        document.getElementById('product-form').onsubmit = function(e) {
+            e.preventDefault();
+            const category = document.getElementById('p-category').value;
+            const casiers = parseFloat(document.getElementById('p-qty-casiers').value) || 0;
+            const unitsPerCasier = parseInt(document.getElementById('p-units-per-casier').value) || 1;
+            const priceCasier = parseFloat(document.getElementById('p-price-casier').value) || 0;
+            const sellPrice = parseFloat(document.getElementById('p-sell').value) || 0;
+
+            const totalUnits = casiers * unitsPerCasier;
+            let costPerUnit = priceCasier / unitsPerCasier;
+            if(category === 'restaurant') costPerUnit = sellPrice * 0.5;
+
+            db.inventory.push({ id: Date.now(), name: document.getElementById('p-name').value, category: category, totalStock: totalUnits, costPrice: costPerUnit, sellPrice: sellPrice, unitsPerCasier: unitsPerCasier });
+            saveData(); e.target.reset();
+        };
+
+        function addStock() {
+            const productId = document.getElementById('restock-product-select').value;
+            const qty = parseFloat(document.getElementById('restock-qty').value);
+            const type = document.getElementById('restock-type').value;
+            const product = db.inventory.find(p => p.id == productId);
+            if(!product || !qty) return;
+
+            let unitsToAdd = qty;
+            if (type === 'casier') unitsToAdd = qty * (product.unitsPerCasier || 24);
+            product.totalStock += unitsToAdd; saveData();
+            document.getElementById('restock-qty').value = ''; alert(`${unitsToAdd} ajoutés.`);
+        }
+
+        // Edition Stock
+        function openEditModal(id) {
+            const p = db.inventory.find(p => p.id == id);
+            if(!p) return;
+            document.getElementById('edit-id').value = p.id; document.getElementById('edit-name').value = p.name;
+            document.getElementById('edit-cost').value = p.costPrice; document.getElementById('edit-sell').value = p.sellPrice;
+            document.getElementById('edit-stock').value = p.totalStock; document.getElementById('edit-modal').classList.remove('hidden');
+        }
+        function closeEditModal() { document.getElementById('edit-modal').classList.add('hidden'); }
+        function saveEdit() {
+            const id = document.getElementById('edit-id').value; const p = db.inventory.find(p => p.id == id);
+            if(p) { p.name = document.getElementById('edit-name').value; p.costPrice = parseFloat(document.getElementById('edit-cost').value); p.sellPrice = parseFloat(document.getElementById('edit-sell').value); p.totalStock = parseFloat(document.getElementById('edit-stock').value); saveData(); closeEditModal(); }
+        }
+
+        function recordSale() {
+            const productId = document.getElementById('sale-product-select').value; const qty = parseFloat(document.getElementById('sale-qty').value); const type = document.getElementById('sale-type').value;
+            const product = db.inventory.find(p => p.id == productId);
+            if(!product) return;
+
+            let saleAmount = product.sellPrice * qty; let stockToDeduct = qty;
+            if(type === 'shot') { saleAmount = (product.sellPrice / 10) * qty; stockToDeduct = qty / SHOTS_PER_BOTTLE; }
+            product.totalStock -= stockToDeduct;
+
+            db.sales.push({ date: new Date().toLocaleDateString(), productName: product.name, category: product.category, amount: saleAmount, cost: product.costPrice * stockToDeduct, profit: saleAmount - (product.costPrice * stockToDeduct) });
+            saveData();
+        }
+
+        function recordExpense() {
+            const desc = document.getElementById('exp-desc').value; const amount = parseFloat(document.getElementById('exp-amount').value);
+            if(desc && amount) { db.expenses.push({ date: new Date().toLocaleDateString(), description: desc, amount: amount }); saveData(); document.getElementById('exp-desc').value = ''; document.getElementById('exp-amount').value = ''; }
+        }
+
+        function recordDebt() {
+            const name = document.getElementById('debt-name').value; const phone = document.getElementById('debt-phone').value; const desc = document.getElementById('debt-desc').value; const amount = parseFloat(document.getElementById('debt-amount').value);
+            if(name && phone && amount) {
+                db.debts.push({ date: new Date().toLocaleDateString(), name: name, phone: phone, description: desc, amount: amount, status: 'Non payé' }); saveData();
+                const cleanPhone = phone.replace(/[^0-9+]/g, ''); window.open(`https://wa.me/${cleanPhone}?text=${encodeURIComponent(`Bonjour ${name},\n\nNous confirmons l'enregistrement d'une dette de *${amount.toLocaleString()} CDF* pour : ${desc}.\nMerci. THE EMPIRE IFOKU`)}`, '_blank');
+                document.getElementById('debt-name').value = ''; document.getElementById('debt-phone').value = ''; document.getElementById('debt-desc').value = ''; document.getElementById('debt-amount').value = '';
+            }
+        }
+
+        function generateAdvice() {
+            const container = document.getElementById('ai-advice-container'); container.innerHTML = ''; container.classList.remove('hidden');
+            let adviceList = [];
+            db.inventory.forEach(p => {
+                const margin = p.sellPrice > 0 ? ((p.sellPrice - p.costPrice) / p.sellPrice) * 100 : 0;
+                if(p.totalStock <= 3) adviceList.push(`<div class="text-red-400"><b>Urgent :</b> ${p.name} est critique (${p.totalStock.toFixed(1)}). Achat immédiat requis.</div>`);
+                if(margin > 40 && p.totalStock > 3 && p.totalStock < 10) adviceList.push(`<div class="text-emerald-400"><b>Opportunité :</b> ${p.name} a une bonne marge (${margin.toFixed(0)}%). Ne soyez pas en rupture.</div>`);
+            });
+            if(adviceList.length === 0) adviceList.push(`<div class="text-slate-300">Stock équilibré. Continuez à surveiller.</div>`);
+            container.innerHTML = adviceList.join('<hr class="border-slate-700 my-2">');
+        }
+
+        function updateUI() {
+            updateHotelUI(); // Mise à jour de l'onglet hotel d'abord
+
+            const today = new Date().toLocaleDateString();
+            const todaysSales = db.sales.filter(s => s.date === today);
+            const todaysExpenses = db.expenses.filter(e => e.date === today);
+            
+            const totalSales = todaysSales.reduce((sum, s) => sum + s.amount, 0);
+            const totalExpenses = todaysExpenses.reduce((sum, e) => sum + e.amount, 0);
+            const totalProfit = todaysSales.reduce((sum, s) => sum + s.profit, 0) - totalExpenses;
+            
+            db.monthlyCharges = db.monthlyCharges || 0; document.getElementById('monthly-charges').value = db.monthlyCharges;
+            const dailyTarget = db.monthlyCharges / 30; const tithe = totalProfit > 0 ? totalProfit * 0.10 : 0;
+
+            document.getElementById('stat-sales').innerHTML = formatCurrency(totalSales);
+            document.getElementById('stat-expenses').innerHTML = formatCurrency(totalExpenses);
+            document.getElementById('stat-target').innerHTML = formatCurrency(dailyTarget);
+            document.getElementById('stat-profit').innerHTML = formatCurrency(totalProfit - tithe);
+            document.getElementById('stat-tithe').innerHTML = formatCurrency(tithe);
+
+            const invTable = document.getElementById('inventory-table'); const saleSelect = document.getElementById('sale-product-select'); const restockSelect = document.getElementById('restock-product-select');
+            invTable.innerHTML = ''; saleSelect.innerHTML = '<option value="">Choisir un article...</option>'; restockSelect.innerHTML = '<option value="">Choisir l\'article...</option>';
+
+            db.inventory.forEach(p => {
+                let stockColor = p.totalStock <= 3 ? 'text-red-400 font-bold' : '';
+                invTable.innerHTML += `<tr class="border-b border-slate-800 hover:bg-slate-800/50"><td class="p-2 font-medium">${p.name}</td><td class="p-2 text-xs uppercase text-slate-500">${p.category}</td><td class="p-2 ${stockColor}">${p.totalStock.toFixed(1)}</td><td class="p-2">${formatCurrencyInline(p.costPrice)}</td><td class="p-2">${formatCurrencyInline(p.sellPrice)}</td><td class="p-2 text-center" data-html2pdf-ignore><button onclick="openEditModal(${p.id})" class="text-blue-400"><i class="fas fa-pencil-alt"></i></button></td></tr>`;
+                saleSelect.innerHTML += `<option value="${p.id}">${p.name} (${p.sellPrice} CDF)</option>`; restockSelect.innerHTML += `<option value="${p.id}">${p.name} (Stock: ${p.totalStock.toFixed(1)})</option>`;
+            });
+
+            document.getElementById('daily-log').innerHTML = todaysSales.slice().reverse().map(s => `<div class="glass p-3 rounded-lg flex justify-between items-center text-sm"><span>${s.productName}</span><div class="text-right font-bold">${formatCurrencyInline(s.amount)}</div></div>`).join('');
+            document.getElementById('expenses-log').innerHTML = todaysExpenses.slice().reverse().map(e => `<div class="glass p-3 rounded-lg flex justify-between items-center text-sm border-l-4 border-amber-500"><span>${e.description}</span><div class="text-right font-bold text-amber-500">${formatCurrencyInline(e.amount)}</div></div>`).join('');
+            document.getElementById('debts-log').innerHTML = db.debts.slice().reverse().map(d => `<div class="glass p-3 rounded-lg flex justify-between items-center text-sm border-l-4 border-red-500"><div><span class="font-bold block">${d.name} <span class="text-xs text-slate-400">(${d.phone})</span></span><span class="text-xs text-slate-400">${d.description}</span></div><div class="text-right font-bold text-red-400">${formatCurrencyInline(d.amount)}</div></div>`).join('');
+
+            const depts = { bar: { v:0, a:0 }, whisky: { v:0, a:0 }, hotel: { v:0, a:0 }, restaurant: { v:0, a:0 } };
+            todaysSales.forEach(s => { if(s.category && depts[s.category]) { depts[s.category].v += s.amount; depts[s.category].a += (s.cost || 0); } });
+            const deptNames = { bar: 'Bar', whisky: 'Whisky / Cave', hotel: 'Hôtel', restaurant: 'Restaurant' }; const deptIcons = { bar: 'fa-beer', whisky: 'fa-glass-whiskey', hotel: 'fa-bed', restaurant: 'fa-utensils' };
+            
+            document.getElementById('dept-stats-container').innerHTML = Object.keys(depts).map(key => `<div class="bg-slate-800 p-4 rounded-xl border border-slate-700"><h3 class="font-bold text-lg mb-2 flex items-center"><i class="fas ${deptIcons[key]} mr-2 text-slate-400"></i> ${deptNames[key]}</h3><div class="space-y-1 text-sm"><div class="flex justify-between"><span class="text-slate-400">Ventes:</span> <span class="font-semibold text-emerald-400">${formatCurrencyInline(depts[key].v)}</span></div><div class="flex justify-between"><span class="text-slate-400">Compte Achat:</span> <span class="font-semibold text-amber-400">${formatCurrencyInline(depts[key].a)}</span></div><div class="flex justify-between pt-2 border-t border-slate-700 mt-2"><span class="text-slate-300">Bénéfice:</span> <span class="font-bold accent-gold">${formatCurrencyInline(depts[key].v - depts[key].a)}</span></div></div></div>`).join('');
+        }
+
+        function sendDailyReportWhatsapp() {
+            const today = new Date().toLocaleDateString(); const todaysSales = db.sales.filter(s => s.date === today); const todaysExpenses = db.expenses.filter(e => e.date === today);
+            const totalSales = todaysSales.reduce((sum, s) => sum + s.amount, 0); const totalExp = todaysExpenses.reduce((sum, e) => sum + e.amount, 0);
+            window.open(`https://wa.me/234993616203?text=${encodeURIComponent(`*RAPPORT JOURNALIER - THE EMPIRE IFOKU 2*\nDate: ${today}\n\n💰 *Ventes:* ${formatCurrencyInline(totalSales)}\n📉 *Dépenses:* ${formatCurrencyInline(totalExp)}\n💵 *Caisse Nette:* ${formatCurrencyInline(totalSales - totalExp)}`)}`, '_blank');
+        }
+
+        function generatePDF(elementId, fileName) {
+            const element = document.getElementById(elementId);
+            const opt = { margin: 0.5, filename: fileName, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } };
+            html2pdf().set(opt).from(element).save();
+        }
+
+        document.getElementById('date-display').innerText = new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        showTab('hotel'); 
+        updateUI();
+
+    </script>
+</body>
+</html>
